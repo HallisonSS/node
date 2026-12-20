@@ -1,0 +1,36 @@
+# Rode em CADA servidor (data, compute, monitoring). Cada um com seu .env.
+name: ia-node
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host            # escuta direto no IP do wg0
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=${WG_BIND_IP:?defina WG_BIND_IP}:9100
+    volumes:
+      - /:/host:ro,rslave
+
+  alloy:
+    image: grafana/alloy:v1.5.1
+    container_name: alloy
+    restart: unless-stopped
+    user: "0:0"                   # precisa ler /var/log e logs de containers
+    network_mode: host            # sem NAT/MTU de bridge; só conexões de saída para o Loki
+    environment:
+      LOKI_URL: ${LOKI_URL:?defina LOKI_URL}
+      HOST_LABEL: ${HOST_LABEL:?defina HOST_LABEL}
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloydata:/var/lib/alloy/data
+volumes:
+  alloydata:
